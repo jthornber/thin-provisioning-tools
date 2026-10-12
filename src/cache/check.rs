@@ -61,6 +61,9 @@ mod format1 {
                     m.flags
                 )));
             }
+
+            // Format 1 clears the dirty flag together with the valid flag when a
+            // block is unmapped, so this check holds even without clean shutdown.
             if !m.is_valid() && m.is_dirty() {
                 return Err(array::value_err(
                     "dirty bit found on an unmapped block".to_string(),
@@ -128,11 +131,14 @@ mod format2 {
 
     struct Inner {
         seen_oblocks: FixedBitSet,
-        dirty_bits: CheckedBitSet,
+        dirty_bits: Option<CheckedBitSet>,
     }
 
     impl MappingChecker {
-        pub fn new(nr_origin_blocks: Option<u64>, dirty_bits: CheckedBitSet) -> MappingChecker {
+        pub fn new(
+            nr_origin_blocks: Option<u64>,
+            dirty_bits: Option<CheckedBitSet>,
+        ) -> MappingChecker {
             if let Some(n) = nr_origin_blocks {
                 MappingChecker {
                     nr_origin_blocks: n,
@@ -159,7 +165,7 @@ mod format2 {
                     m.flags
                 )));
             }
-            if !m.is_valid() && dirty_bit.is_some() && dirty_bit.unwrap() {
+            if !m.is_valid() && dirty_bit.unwrap_or(false) {
                 return Err(array::value_err(
                     "dirty bit found on an unmapped block".to_string(),
                 ));
@@ -200,7 +206,12 @@ mod format2 {
             let cbegin = index as u32 * b.header.max_entries;
             let cend = cbegin + b.header.nr_entries;
             for (m, cblock) in b.values.iter().zip(cbegin..cend) {
-                if let Err(e) = self.check_flags(m, inner.dirty_bits.contains(cblock as usize)) {
+                let dirty_bit = inner
+                    .dirty_bits
+                    .as_ref()
+                    .and_then(|bits| bits.contains(cblock as usize));
+
+                if let Err(e) = self.check_flags(m, dirty_bit) {
                     errs.push(e);
                 }
                 if let Err(e) = self.check_oblock(m, &mut inner.seen_oblocks) {
@@ -324,6 +335,17 @@ pub fn check(opts: CacheCheckOptions) -> anyhow::Result<()> {
                 if let Some(e) = err {
                     ctx.report.fatal(&format!("{}", e));
                 }
+
+                // The dirty bitset is only written on a clean suspend and
+                // may be stale after an unclean shutdown. The kernel ignores
+                // it and treats every mapped block as dirty in that case, so
+                // cache_check should follow suit and not cross-check it against
+                // the mappings.
+                let dirty_bits = if sb.flags.clean_shutdown {
+                    Some(dirty_bits)
+                } else {
+                    None
+                };
                 let c = format2::MappingChecker::new(nr_origin_blocks, dirty_bits);
                 if let Err(e) = w.walk(&c, sb.mapping_root) {
                     ctx.report.fatal(&format!("{}", e));
