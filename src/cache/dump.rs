@@ -198,22 +198,26 @@ fn dump_v2_mappings(
     out: &mut dyn MetadataVisitor,
     mapping_root: u64,
     cache_blocks: u32,
-    dirty_root: Option<u64>,
+    dirty_root: u64,
     repair: bool,
 ) -> anyhow::Result<FixedBitSet> {
-    // We need to walk the dirty bitset first.
-    let dirty_bits = if let Some(root) = dirty_root {
+    // Format 2 metadata always comes with a dirty bitset. It is
+    // empty right after formatting, and sized to cache_blocks by
+    // the first dm_cache_commit(). A zero dirty_root means a
+    // malformed superblock. Reject it unless repairing, and dump
+    // every mapping as dirty when repairing.
+    let dirty_bits = if dirty_root != 0 {
         let (bits, errs) =
-            read_bitset_checked(engine.as_ref(), root, cache_blocks as usize, repair);
+            read_bitset_checked(engine.as_ref(), dirty_root, cache_blocks as usize, repair);
         if let Some(e) = errs {
             if !repair {
                 return Err(anyhow!("errors in bitset {}", e));
             }
         }
         bits
+    } else if repair {
+        CheckedBitSet::with_capacity(0)
     } else {
-        // FIXME: is there a way this can legally happen?  eg,
-        // a crash of a freshly created cache?
         return Err(anyhow!("format 2 selected, but no dirty bitset present"));
     };
 
@@ -327,6 +331,14 @@ fn mk_context(opts: &CacheDumpOptions) -> anyhow::Result<CacheDumpContext> {
     Ok(CacheDumpContext { engine })
 }
 
+fn hints_array_initialized(sb: &Superblock) -> bool {
+    sb.hint_root > 0 && sb.policy_hint_size > 0
+}
+
+fn hints_array_available(sb: &Superblock) -> bool {
+    hints_array_initialized(sb) && sb.flags.clean_shutdown
+}
+
 pub fn dump_metadata(
     engine: Arc<dyn IoEngine + Send + Sync>,
     out: &mut dyn MetadataVisitor,
@@ -356,14 +368,19 @@ pub fn dump_metadata(
             sb.cache_blocks,
             repair,
         )?,
-        2 => dump_v2_mappings(
-            engine.clone(),
-            out,
-            sb.mapping_root,
-            sb.cache_blocks,
-            sb.dirty_root,
-            repair,
-        )?,
+        2 => {
+            let dirty_root = sb
+                .dirty_root
+                .ok_or_else(|| anyhow!("dirty bitset not found"))?;
+            dump_v2_mappings(
+                engine.clone(),
+                out,
+                sb.mapping_root,
+                sb.cache_blocks,
+                dirty_root,
+                repair,
+            )?
+        }
         v => {
             return Err(anyhow!("unsupported metadata version: {}", v));
         }
@@ -371,7 +388,9 @@ pub fn dump_metadata(
     out.mappings_e()?;
 
     out.hints_b()?;
-    dump_hint_array(engine, out, sb.hint_root, valid_mappings, repair)?;
+    if hints_array_available(sb) {
+        dump_hint_array(engine, out, sb.hint_root, valid_mappings, repair)?;
+    }
     out.hints_e()?;
 
     out.superblock_e()?;
