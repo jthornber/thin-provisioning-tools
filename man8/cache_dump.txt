@@ -11,6 +11,10 @@ DESCRIPTION
   to put it back onto a metadata device (to process by the device-mapper
   target), or file.
 
+  If the metadata was not cleanly shut down, every mapping is dumped as
+  dirty since the stored dirty flags may be stale. This matches the kernel's
+  behavior.
+
   This tool cannot be run on live metadata.
 
 OPTIONS

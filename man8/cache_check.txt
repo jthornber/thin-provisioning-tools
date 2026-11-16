@@ -8,6 +8,10 @@ DESCRIPTION
   cache_check checks cache metadata created by the device-mapper cache target
   on a device or file.
 
+  If the metadata was not cleanly shut down, the dirty bitset may contain
+  stale bits for unmapped cache blocks. These are ignored, but the bitset is
+  still checked for structural damage.
+
   This tool cannot be run on live metadata.
 
 OPTIONS
