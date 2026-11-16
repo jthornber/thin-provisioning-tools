@@ -160,6 +160,71 @@ fn dump_v2_marks_all_mappings_dirty_without_clean_shutdown() -> Result<()> {
 }
 
 //------------------------------------------
+// test the raw dump
+
+// --raw shows the stored dirty flags and superblock flags, not what the
+// kernel would load.
+fn dump_raw_keeps_stored_flags_without_clean_shutdown(metadata_version: u8) -> Result<()> {
+    let mut td = TestDir::new()?;
+    let md = mk_valid_md_with_version(&mut td, metadata_version)?;
+    let before = run_ok(cache_dump_cmd(args![&md]))?;
+    assert!(count_mappings(&before, false) > 0);
+
+    unset_clean_shutdown(&md)?;
+    let raw = run_ok(cache_dump_cmd(args!["--raw", &md]))?;
+    assert!(raw.contains("flags=\"0\""));
+    assert_eq!(count_mappings(&raw, false), count_mappings(&before, false));
+    assert_eq!(count_mappings(&raw, true), count_mappings(&before, true));
+    Ok(())
+}
+
+#[test]
+fn dump_raw_v1_keeps_stored_flags_without_clean_shutdown() -> Result<()> {
+    dump_raw_keeps_stored_flags_without_clean_shutdown(1)
+}
+
+#[test]
+fn dump_raw_v2_keeps_stored_flags_without_clean_shutdown() -> Result<()> {
+    dump_raw_keeps_stored_flags_without_clean_shutdown(2)
+}
+
+// Restoring a raw dump of unclean metadata must not mark it cleanly shut
+// down, or the kernel would trust the stale dirty flags.
+fn raw_dump_restore_keeps_unclean_shutdown(metadata_version: u8) -> Result<()> {
+    let mut td = TestDir::new()?;
+    let md = mk_valid_md_with_version(&mut td, metadata_version)?;
+    let before = run_ok(cache_dump_cmd(args![&md]))?;
+    let nr_mappings = count_mappings(&before, true) + count_mappings(&before, false);
+
+    unset_clean_shutdown(&md)?;
+    let raw = run_ok_raw(cache_dump_cmd(args!["--raw", &md]))?;
+    let xml = td.mk_path("meta.xml");
+    write_file(&xml, &raw.stdout)?;
+
+    let md2 = mk_zeroed_md(&mut td)?;
+    let version = format!("--metadata-version={}", metadata_version);
+    run_ok(cache_restore_cmd(args!["-i", &xml, "-o", &md2, &version]))?;
+    assert!(!get_clean_shutdown(&md2)?);
+
+    let raw2 = run_ok_raw(cache_dump_cmd(args!["--raw", &md2]))?;
+    assert_eq!(raw.stdout, raw2.stdout);
+    let after = run_ok(cache_dump_cmd(args![&md2]))?;
+    assert_eq!(count_mappings(&after, false), 0);
+    assert_eq!(count_mappings(&after, true), nr_mappings);
+    Ok(())
+}
+
+#[test]
+fn raw_dump_restore_v1_keeps_unclean_shutdown() -> Result<()> {
+    raw_dump_restore_keeps_unclean_shutdown(1)
+}
+
+#[test]
+fn raw_dump_restore_v2_keeps_unclean_shutdown() -> Result<()> {
+    raw_dump_restore_keeps_unclean_shutdown(2)
+}
+
+//------------------------------------------
 // test no stderr on broken pipe errors
 
 #[test]
