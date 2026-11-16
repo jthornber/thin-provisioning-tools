@@ -286,6 +286,17 @@ fn dirty_bits_on_unmapped_blocks_with_clean_shutdown_should_fail() -> Result<()>
     Ok(())
 }
 
+// run_fail() accepts any failure, so also check that it fails for this reason.
+#[test]
+fn dirty_bits_on_unmapped_blocks_with_clean_shutdown_are_reported() -> Result<()> {
+    let mut td = TestDir::new()?;
+    let md = mk_valid_md(&mut td)?;
+    assert!(unmap_dirty_blocks(&md, 16)? > 0);
+    let stderr = run_fail(cache_check_cmd(args![&md]))?;
+    assert!(stderr.contains("dirty bit found on an unmapped block"));
+    Ok(())
+}
+
 //------------------------------------------
 // test clear-needs-check
 
