@@ -111,3 +111,36 @@ fn accepts_empty_argument() -> Result<()> {
 }
 
 //-----------------------------------------
+// test the hint array
+
+#[test]
+fn repair_keeps_hint_array_with_clean_shutdown() -> Result<()> {
+    let mut td = TestDir::new()?;
+    let input = mk_valid_md(&mut td)?;
+    let output = mk_zeroed_md(&mut td)?;
+    run_ok(cache_repair_cmd(args!["-i", &input, "-o", &output]))?;
+    assert_ne!(get_hint_root(&output)?, 0);
+    Ok(())
+}
+
+// The kernel ignores the hint array after an unclean shutdown, so the
+// hints are not dumped. cache_repair sets clean_shutdown in the output,
+// so it must leave the hint array uninitialized, rather than write
+// zero-filled hints that the kernel would trust.
+#[test]
+fn repair_omits_hint_array_without_clean_shutdown() -> Result<()> {
+    let mut td = TestDir::new()?;
+    let input = mk_valid_md(&mut td)?;
+    assert_ne!(get_hint_root(&input)?, 0);
+
+    unset_clean_shutdown(&input)?;
+    let output = mk_zeroed_md(&mut td)?;
+    run_ok(cache_repair_cmd(args!["-i", &input, "-o", &output]))?;
+
+    assert!(get_clean_shutdown(&output)?);
+    assert_eq!(get_hint_root(&output)?, 0);
+    run_ok(cache_check_cmd(args![&output]))?;
+    Ok(())
+}
+
+//-----------------------------------------

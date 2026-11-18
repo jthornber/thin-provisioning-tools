@@ -142,7 +142,11 @@ impl<'a> Restorer<'a> {
             self.dirty_root = Some(builder.complete(self.write_batcher)?);
         }
 
-        // complete the hint array
+        // Complete the hint array. Without any hints in the input, the hint
+        // array stays uninitialized (a zero hint_root), rather than holding
+        // zeros that the kernel would trust. The kernel then lets the policy
+        // choose its own defaults, as it does for metadata without a clean
+        // shutdown.
         if let Some(builder) = self.hint_builder.take() {
             self.hint_root = Some(builder.complete(self.write_batcher)?);
         }
@@ -151,7 +155,7 @@ impl<'a> Restorer<'a> {
         let metadata_sm_root = build_metadata_sm(self.write_batcher)?;
 
         let mapping_root = self.mapping_root.as_ref().unwrap();
-        let hint_root = self.hint_root.as_ref().unwrap();
+        let hint_root = self.hint_root.unwrap_or(0);
         let discard_root = self.discard_root.as_ref().unwrap();
         let sb = Superblock {
             flags: SuperblockFlags {
@@ -169,7 +173,7 @@ impl<'a> Restorer<'a> {
             metadata_sm_root,
             mapping_root: *mapping_root,
             dirty_root: self.dirty_root, // dirty_root is optional
-            hint_root: *hint_root,
+            hint_root,
             discard_root: *discard_root,
             discard_block_size: 0,
             discard_nr_blocks: 0,
@@ -206,7 +210,6 @@ impl MetadataVisitor for Restorer<'_> {
         if self.metadata_version > 1 {
             self.dirty_builder = Some(ArrayBuilder::new(div_up(sb.nr_cache_blocks as u64, 64)));
         }
-        self.hint_builder = Some(ArrayBuilder::new(sb.nr_cache_blocks as u64));
 
         let discard_builder = ArrayBuilder::<u64>::new(0); // discard bitset is optional
         self.discard_root = Some(discard_builder.complete(self.write_batcher)?);
@@ -276,7 +279,15 @@ impl MetadataVisitor for Restorer<'_> {
         let hint = Hint {
             hint: h.data[..].try_into().unwrap(),
         };
-        let hint_builder = self.hint_builder.as_mut().unwrap();
+
+        // Create the hint array on the first hint. See finalize().
+        let sb = self
+            .sb
+            .as_ref()
+            .ok_or_else(|| anyhow!("not in superblock"))?;
+        let hint_builder = self
+            .hint_builder
+            .get_or_insert_with(|| ArrayBuilder::new(sb.nr_cache_blocks as u64));
         hint_builder.push_value(self.write_batcher, h.cblock as u64, hint)?;
         Ok(Visit::Continue)
     }

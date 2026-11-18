@@ -1,4 +1,5 @@
 use anyhow::Result;
+use std::path::Path;
 
 mod common;
 
@@ -151,6 +152,63 @@ fn omit_clean_shutdown() -> Result<()> {
     ]))?;
     assert!(!get_clean_shutdown(&md)?);
     Ok(())
+}
+
+//-----------------------------------------
+// test the hint array
+
+// Removes every <hint> entry from the XML. Removes the enclosing <hints>
+// section as well, unless `keep_section` is true.
+fn strip_hints(xml: &Path, keep_section: bool) -> Result<()> {
+    let contents = std::fs::read_to_string(xml)?;
+    let mut stripped = String::new();
+    for line in contents.lines() {
+        let tag = line.trim_start();
+        let is_entry = tag.starts_with("<hint ");
+        let is_section = tag.starts_with("<hints") || tag.starts_with("</hints");
+        if is_entry || (is_section && !keep_section) {
+            continue;
+        }
+        stripped.push_str(line);
+        stripped.push('\n');
+    }
+    std::fs::write(xml, stripped)?;
+    Ok(())
+}
+
+#[test]
+fn creates_hint_array_with_hints() -> Result<()> {
+    let mut td = TestDir::new()?;
+    let xml = mk_valid_xml(&mut td)?;
+    let md = mk_zeroed_md(&mut td)?;
+    run_ok(cache_restore_cmd(args!["-i", &xml, "-o", &md]))?;
+    assert_ne!(get_hint_root(&md)?, 0);
+    Ok(())
+}
+
+// Without any hints in the input, the hint array stays uninitialized, so
+// that the kernel does not trust zero-filled hints.
+fn omits_hint_array_without_hints(keep_section: bool) -> Result<()> {
+    let mut td = TestDir::new()?;
+    let xml = mk_valid_xml(&mut td)?;
+    strip_hints(&xml, keep_section)?;
+    let md = mk_zeroed_md(&mut td)?;
+    run_ok(cache_restore_cmd(args!["-i", &xml, "-o", &md]))?;
+
+    assert!(get_clean_shutdown(&md)?);
+    assert_eq!(get_hint_root(&md)?, 0);
+    run_ok(cache_check_cmd(args![&md]))?;
+    Ok(())
+}
+
+#[test]
+fn omits_hint_array_with_empty_hints_section() -> Result<()> {
+    omits_hint_array_without_hints(true)
+}
+
+#[test]
+fn omits_hint_array_without_hints_section() -> Result<()> {
+    omits_hint_array_without_hints(false)
 }
 
 //-----------------------------------------

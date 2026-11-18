@@ -79,6 +79,14 @@ pub fn get_needs_check(md: &Path) -> Result<bool> {
     Ok(sb.flags.needs_check)
 }
 
+pub fn get_hint_root(md: &Path) -> Result<u64> {
+    use thinp::cache::superblock::*;
+
+    let engine = SyncIoEngine::new(md, false)?;
+    let sb = read_superblock(&engine, SUPERBLOCK_LOCATION)?;
+    Ok(sb.hint_root)
+}
+
 pub fn unset_clean_shutdown(md: &Path) -> Result<()> {
     let args = args!["-o", &md, "--set-clean-shutdown=false"];
     run_ok(cache_generate_metadata_cmd(args))?;
