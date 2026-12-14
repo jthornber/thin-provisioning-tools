@@ -132,12 +132,14 @@ impl<'a> Restorer<'a> {
 
         // complete the dirty array
         if let Some(mut builder) = self.dirty_builder.take() {
-            // push the buffered trailing bits
-            builder.push_value(
-                self.write_batcher,
-                self.dirty_bits.0 as u64,
-                self.dirty_bits.1,
-            )?;
+            if src_sb.nr_cache_blocks > 0 {
+                // push the buffered trailing bits
+                builder.push_value(
+                    self.write_batcher,
+                    self.dirty_bits.0 as u64,
+                    self.dirty_bits.1,
+                )?;
+            }
 
             self.dirty_root = Some(builder.complete(self.write_batcher)?);
         }
