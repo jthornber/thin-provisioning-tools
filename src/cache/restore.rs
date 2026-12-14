@@ -183,7 +183,7 @@ impl<'a> Restorer<'a> {
             compat_ro_flags: 0,
             incompat_flags: 0,
             read_hits: 0,
-            read_misses: 9,
+            read_misses: 0,
             write_hits: 0,
             write_misses: 0,
         };
