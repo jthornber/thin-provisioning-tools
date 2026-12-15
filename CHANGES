@@ -1,3 +1,14 @@
+v1.3.5
+======
+
+- Fix cache tools to properly support unclean shutdown metadata
+- Add cache_dump --raw for diagnostic purpose
+- Fix cache_dump and cache_restore to support partially initialized metadata
+- Fix superblock field initialization for cache_restore
+- Fix unit names in thin_ls, thin_metadata_size and cache_metadata_size output
+- Address security advisories RUSTSEC-2026-0194 and RUSTSEC-2026-0195
+- Bump rustix to address RUSTSEC-2026-0486
+
 v1.3.4
 ======
 
