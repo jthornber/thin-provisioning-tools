@@ -27,14 +27,14 @@ impl<W: Write> XmlWriter<W> {
 impl<W: Write> MetadataVisitor for XmlWriter<W> {
     fn superblock_b(&mut self, sb: &Superblock) -> Result<Visit> {
         let mut elem = BytesStart::new("superblock");
-        elem.push_attribute(mk_attr(b"uuid", sb.uuid.clone()));
+        elem.push_attribute(mk_attr("uuid", sb.uuid.clone()));
         if let Some(flags) = sb.flags {
-            elem.push_attribute(mk_attr(b"flags", flags));
+            elem.push_attribute(mk_attr("flags", flags));
         }
-        elem.push_attribute(mk_attr(b"block_size", sb.block_size));
-        elem.push_attribute(mk_attr(b"nr_cache_blocks", sb.nr_cache_blocks));
-        elem.push_attribute(mk_attr(b"policy", sb.policy.clone()));
-        elem.push_attribute(mk_attr(b"hint_width", sb.hint_width));
+        elem.push_attribute(mk_attr("block_size", sb.block_size));
+        elem.push_attribute(mk_attr("nr_cache_blocks", sb.nr_cache_blocks));
+        elem.push_attribute(mk_attr("policy", sb.policy.clone()));
+        elem.push_attribute(mk_attr("hint_width", sb.hint_width));
 
         self.w.write_event(Event::Start(elem))?;
         Ok(Visit::Continue)
@@ -59,9 +59,9 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn mapping(&mut self, m: &Map) -> Result<Visit> {
         let mut elem = BytesStart::new("mapping");
-        elem.push_attribute(mk_attr(b"cache_block", m.cblock));
-        elem.push_attribute(mk_attr(b"origin_block", m.oblock));
-        elem.push_attribute(mk_attr(b"dirty", m.dirty));
+        elem.push_attribute(mk_attr("cache_block", m.cblock));
+        elem.push_attribute(mk_attr("origin_block", m.oblock));
+        elem.push_attribute(mk_attr("dirty", m.dirty));
         self.w.write_event(Event::Empty(elem))?;
         Ok(Visit::Continue)
     }
@@ -79,8 +79,8 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn hint(&mut self, h: &Hint) -> Result<Visit> {
         let mut elem = BytesStart::new("hint");
-        elem.push_attribute(mk_attr(b"cache_block", h.cblock));
-        elem.push_attribute(mk_attr(b"data", STANDARD.encode(&h.data[0..])));
+        elem.push_attribute(mk_attr("cache_block", h.cblock));
+        elem.push_attribute(mk_attr("data", STANDARD.encode(&h.data[0..])));
         self.w.write_event(Event::Empty(elem))?;
         Ok(Visit::Continue)
     }
@@ -98,8 +98,8 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn discard(&mut self, d: &Discard) -> Result<Visit> {
         let mut elem = BytesStart::new("discard");
-        elem.push_attribute(mk_attr(b"dbegin", d.begin));
-        elem.push_attribute(mk_attr(b"dend", d.end));
+        elem.push_attribute(mk_attr("dbegin", d.begin));
+        elem.push_attribute(mk_attr("dend", d.end));
         self.w.write_event(Event::Empty(elem))?;
         Ok(Visit::Continue)
     }
@@ -124,12 +124,12 @@ fn parse_superblock(e: &BytesStart) -> Result<Superblock> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"uuid" => uuid = Some(string_val(&kv)?),
-            b"flags" => flags = Some(u32_val(&kv)?),
-            b"block_size" => block_size = Some(u32_val(&kv)?),
-            b"nr_cache_blocks" => nr_cache_blocks = Some(u32_val(&kv)?),
-            b"policy" => policy = Some(string_val(&kv)?),
-            b"hint_width" => hint_width = Some(u32_val(&kv)?),
+            "uuid" => uuid = Some(string_val(&kv)?),
+            "flags" => flags = Some(u32_val(&kv)?),
+            "block_size" => block_size = Some(u32_val(&kv)?),
+            "nr_cache_blocks" => nr_cache_blocks = Some(u32_val(&kv)?),
+            "policy" => policy = Some(string_val(&kv)?),
+            "hint_width" => hint_width = Some(u32_val(&kv)?),
             _ => return bad_attr("superblock", kv.key.0),
         }
     }
@@ -154,9 +154,9 @@ fn parse_mapping(e: &BytesStart) -> Result<Map> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"cache_block" => cblock = Some(u32_val(&kv)?),
-            b"origin_block" => oblock = Some(u64_val(&kv)?),
-            b"dirty" => dirty = Some(bool_val(&kv)?),
+            "cache_block" => cblock = Some(u32_val(&kv)?),
+            "origin_block" => oblock = Some(u64_val(&kv)?),
+            "dirty" => dirty = Some(bool_val(&kv)?),
             _ => return bad_attr("mapping", kv.key.0),
         }
     }
@@ -177,8 +177,8 @@ fn parse_hint(e: &BytesStart) -> Result<Hint> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"cache_block" => cblock = Some(u32_val(&kv)?),
-            b"data" => data = Some(STANDARD.decode(kv.value.as_ref())?),
+            "cache_block" => cblock = Some(u32_val(&kv)?),
+            "data" => data = Some(STANDARD.decode(kv.value.as_ref())?),
             _ => return bad_attr("mapping", kv.key.0),
         }
     }
@@ -198,26 +198,26 @@ where
 {
     match reader.read_event_into(buf) {
         Ok(Event::Start(ref e)) => match e.name().0 {
-            b"superblock" => visitor.superblock_b(&parse_superblock(e)?),
-            b"mappings" => visitor.mappings_b(),
-            b"hints" => visitor.hints_b(),
+            "superblock" => visitor.superblock_b(&parse_superblock(e)?),
+            "mappings" => visitor.mappings_b(),
+            "hints" => visitor.hints_b(),
             _ => Err(anyhow!(
                 "unknown start tag at byte {}",
                 reader.buffer_position()
             )),
         },
         Ok(Event::End(ref e)) => match e.name().0 {
-            b"superblock" => visitor.superblock_e(),
-            b"mappings" => visitor.mappings_e(),
-            b"hints" => visitor.hints_e(),
+            "superblock" => visitor.superblock_e(),
+            "mappings" => visitor.mappings_e(),
+            "hints" => visitor.hints_e(),
             _ => Err(anyhow!(
                 "unknown end tag at byte {}",
                 reader.buffer_position()
             )),
         },
         Ok(Event::Empty(ref e)) => match e.name().0 {
-            b"mapping" => visitor.mapping(&parse_mapping(e)?),
-            b"hint" => visitor.hint(&parse_hint(e)?),
+            "mapping" => visitor.mapping(&parse_mapping(e)?),
+            "hint" => visitor.hint(&parse_hint(e)?),
             _ => Err(anyhow!(
                 "unknown empty element at byte {}",
                 reader.buffer_position()

@@ -30,10 +30,10 @@ impl<W: Write> XmlWriter<W> {
 impl<W: Write> MetadataVisitor for XmlWriter<W> {
     fn superblock_b(&mut self, sb: &Superblock) -> Result<Visit> {
         let mut elem = BytesStart::new("superblock");
-        elem.push_attribute(mk_attr(b"uuid", sb.uuid.clone()));
-        elem.push_attribute(mk_attr(b"block_size", sb.block_size));
-        elem.push_attribute(mk_attr(b"nr_blocks", sb.nr_blocks));
-        elem.push_attribute(mk_attr(b"current_era", sb.current_era));
+        elem.push_attribute(mk_attr("uuid", sb.uuid.clone()));
+        elem.push_attribute(mk_attr("block_size", sb.block_size));
+        elem.push_attribute(mk_attr("nr_blocks", sb.nr_blocks));
+        elem.push_attribute(mk_attr("current_era", sb.current_era));
         self.w.write_event(Event::Start(elem))?;
 
         self.nr_blocks = sb.nr_blocks;
@@ -49,8 +49,8 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn writeset_b(&mut self, ws: &Writeset) -> Result<Visit> {
         let mut elem = BytesStart::new("writeset");
-        elem.push_attribute(mk_attr(b"era", ws.era));
-        elem.push_attribute(mk_attr(b"nr_bits", ws.nr_bits));
+        elem.push_attribute(mk_attr("era", ws.era));
+        elem.push_attribute(mk_attr("nr_bits", ws.nr_bits));
         self.w.write_event(Event::Start(elem))?;
 
         self.emitted_blocks = 0;
@@ -62,8 +62,8 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
         if !self.compact {
             for b in self.emitted_blocks..self.nr_blocks {
                 let mut elem = BytesStart::new("bit");
-                elem.push_attribute(mk_attr(b"block", b));
-                elem.push_attribute(mk_attr(b"value", "false"));
+                elem.push_attribute(mk_attr("block", b));
+                elem.push_attribute(mk_attr("value", "false"));
                 self.w.write_event(Event::Empty(elem))?;
             }
         }
@@ -74,22 +74,22 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
     fn writeset_blocks(&mut self, blocks: &MarkedBlocks) -> Result<Visit> {
         if self.compact {
             let mut elem = BytesStart::new("marked");
-            elem.push_attribute(mk_attr(b"block_begin", blocks.begin));
-            elem.push_attribute(mk_attr(b"len", blocks.len));
+            elem.push_attribute(mk_attr("block_begin", blocks.begin));
+            elem.push_attribute(mk_attr("len", blocks.len));
             self.w.write_event(Event::Empty(elem))?;
         } else {
             for b in self.emitted_blocks..blocks.begin {
                 let mut elem = BytesStart::new("bit");
-                elem.push_attribute(mk_attr(b"block", b));
-                elem.push_attribute(mk_attr(b"value", "false"));
+                elem.push_attribute(mk_attr("block", b));
+                elem.push_attribute(mk_attr("value", "false"));
                 self.w.write_event(Event::Empty(elem))?;
             }
 
             let end = blocks.begin + blocks.len;
             for b in blocks.begin..end {
                 let mut elem = BytesStart::new("bit");
-                elem.push_attribute(mk_attr(b"block", b));
-                elem.push_attribute(mk_attr(b"value", "true"));
+                elem.push_attribute(mk_attr("block", b));
+                elem.push_attribute(mk_attr("value", "true"));
                 self.w.write_event(Event::Empty(elem))?;
             }
 
@@ -112,8 +112,8 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn era(&mut self, era: &Era) -> Result<Visit> {
         let mut elem = BytesStart::new("era");
-        elem.push_attribute(mk_attr(b"block", era.block));
-        elem.push_attribute(mk_attr(b"era", era.era));
+        elem.push_attribute(mk_attr("block", era.block));
+        elem.push_attribute(mk_attr("era", era.era));
         self.w.write_event(Event::Empty(elem))?;
         Ok(Visit::Continue)
     }
@@ -137,10 +137,10 @@ fn parse_superblock(e: &BytesStart) -> Result<Superblock> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"uuid" => uuid = Some(string_val(&kv)?),
-            b"block_size" => block_size = Some(u32_val(&kv)?),
-            b"nr_blocks" => nr_blocks = Some(u32_val(&kv)?),
-            b"current_era" => current_era = Some(u32_val(&kv)?),
+            "uuid" => uuid = Some(string_val(&kv)?),
+            "block_size" => block_size = Some(u32_val(&kv)?),
+            "nr_blocks" => nr_blocks = Some(u32_val(&kv)?),
+            "current_era" => current_era = Some(u32_val(&kv)?),
             _ => return bad_attr(tag, kv.key.0),
         }
     }
@@ -161,8 +161,8 @@ fn parse_writeset(e: &BytesStart) -> Result<Writeset> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"era" => era = Some(u32_val(&kv)?),
-            b"nr_bits" => nr_bits = Some(u32_val(&kv)?),
+            "era" => era = Some(u32_val(&kv)?),
+            "nr_bits" => nr_bits = Some(u32_val(&kv)?),
             _ => return bad_attr(tag, kv.key.0),
         }
     }
@@ -181,8 +181,8 @@ fn parse_writeset_bit(e: &BytesStart) -> Result<Option<MarkedBlocks>> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"block" => block = Some(u32_val(&kv)?),
-            b"value" => value = Some(bool_val(&kv)?),
+            "block" => block = Some(u32_val(&kv)?),
+            "value" => value = Some(bool_val(&kv)?),
             _ => return bad_attr(tag, kv.key.0),
         }
     }
@@ -208,8 +208,8 @@ fn parse_writeset_blocks(e: &BytesStart) -> Result<MarkedBlocks> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"block_begin" => begin = Some(u32_val(&kv)?),
-            b"len" => len = Some(u32_val(&kv)?),
+            "block_begin" => begin = Some(u32_val(&kv)?),
+            "len" => len = Some(u32_val(&kv)?),
             _ => return bad_attr(tag, kv.key.0),
         }
     }
@@ -228,8 +228,8 @@ fn parse_era(e: &BytesStart) -> Result<Era> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"block" => block = Some(u32_val(&kv)?),
-            b"era" => era = Some(u32_val(&kv)?),
+            "block" => block = Some(u32_val(&kv)?),
+            "era" => era = Some(u32_val(&kv)?),
             _ => return bad_attr(tag, kv.key.0),
         }
     }
@@ -247,33 +247,33 @@ where
 {
     match reader.read_event_into(buf) {
         Ok(Event::Start(ref e)) => match e.name().0 {
-            b"superblock" => visitor.superblock_b(&parse_superblock(e)?),
-            b"writeset" => visitor.writeset_b(&parse_writeset(e)?),
-            b"era_array" => visitor.era_b(),
+            "superblock" => visitor.superblock_b(&parse_superblock(e)?),
+            "writeset" => visitor.writeset_b(&parse_writeset(e)?),
+            "era_array" => visitor.era_b(),
             _ => Err(anyhow!(
                 "unknown start tag at byte {}",
                 reader.buffer_position()
             )),
         },
         Ok(Event::End(ref e)) => match e.name().0 {
-            b"superblock" => visitor.superblock_e(),
-            b"writeset" => visitor.writeset_e(),
-            b"era_array" => visitor.era_e(),
+            "superblock" => visitor.superblock_e(),
+            "writeset" => visitor.writeset_e(),
+            "era_array" => visitor.era_e(),
             _ => Err(anyhow!(
                 "unknown end tag at byte {}",
                 reader.buffer_position()
             )),
         },
         Ok(Event::Empty(ref e)) => match e.name().0 {
-            b"bit" => {
+            "bit" => {
                 if let Some(b) = parse_writeset_bit(e)? {
                     visitor.writeset_blocks(&b)
                 } else {
                     Ok(Visit::Continue)
                 }
             }
-            b"marked" => visitor.writeset_blocks(&parse_writeset_blocks(e)?),
-            b"era" => visitor.era(&parse_era(e)?),
+            "marked" => visitor.writeset_blocks(&parse_writeset_blocks(e)?),
+            "era" => visitor.era(&parse_era(e)?),
             _ => Err(anyhow!(
                 "unknown empty tag at byte {}",
                 reader.buffer_position()

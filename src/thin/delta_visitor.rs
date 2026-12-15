@@ -125,26 +125,26 @@ impl<W: Write> SimpleXmlWriter<W> {
         match d {
             Delta::LeftOnly(r) => {
                 let mut elem = BytesStart::new("left_only");
-                elem.push_attribute(mk_attr(b"begin", r.thin_begin));
-                elem.push_attribute(mk_attr(b"length", r.len));
+                elem.push_attribute(mk_attr("begin", r.thin_begin));
+                elem.push_attribute(mk_attr("length", r.len));
                 self.w.write_event(Event::Empty(elem))?;
             }
             Delta::RightOnly(r) => {
                 let mut elem = BytesStart::new("right_only");
-                elem.push_attribute(mk_attr(b"begin", r.thin_begin));
-                elem.push_attribute(mk_attr(b"length", r.len));
+                elem.push_attribute(mk_attr("begin", r.thin_begin));
+                elem.push_attribute(mk_attr("length", r.len));
                 self.w.write_event(Event::Empty(elem))?;
             }
             Delta::Differ(r) => {
                 let mut elem = BytesStart::new("different");
-                elem.push_attribute(mk_attr(b"begin", r.thin_begin));
-                elem.push_attribute(mk_attr(b"length", r.len));
+                elem.push_attribute(mk_attr("begin", r.thin_begin));
+                elem.push_attribute(mk_attr("length", r.len));
                 self.w.write_event(Event::Empty(elem))?;
             }
             Delta::Same(r) => {
                 let mut elem = BytesStart::new("same");
-                elem.push_attribute(mk_attr(b"begin", r.thin_begin));
-                elem.push_attribute(mk_attr(b"length", r.len));
+                elem.push_attribute(mk_attr("begin", r.thin_begin));
+                elem.push_attribute(mk_attr("length", r.len));
                 self.w.write_event(Event::Empty(elem))?;
             }
         }
@@ -247,19 +247,19 @@ impl<W: Write> VerboseXmlWriter<W> {
 
     fn write_delta_range(&mut self, m: &DataMapping) -> Result<()> {
         let mut elem = BytesStart::new("range");
-        elem.push_attribute(mk_attr(b"begin", m.thin_begin));
-        elem.push_attribute(mk_attr(b"data_begin", m.data_begin));
-        elem.push_attribute(mk_attr(b"length", m.len));
+        elem.push_attribute(mk_attr("begin", m.thin_begin));
+        elem.push_attribute(mk_attr("data_begin", m.data_begin));
+        elem.push_attribute(mk_attr("length", m.len));
         self.w.write_event(Event::Empty(elem))?;
         Ok(())
     }
 
     fn write_diff_range(&mut self, m: &DiffMapping) -> Result<()> {
         let mut elem = BytesStart::new("range");
-        elem.push_attribute(mk_attr(b"begin", m.thin_begin));
-        elem.push_attribute(mk_attr(b"left_data_begin", m.left_data_begin));
-        elem.push_attribute(mk_attr(b"right_data_begin", m.right_data_begin));
-        elem.push_attribute(mk_attr(b"length", m.len));
+        elem.push_attribute(mk_attr("begin", m.thin_begin));
+        elem.push_attribute(mk_attr("left_data_begin", m.left_data_begin));
+        elem.push_attribute(mk_attr("right_data_begin", m.right_data_begin));
+        elem.push_attribute(mk_attr("length", m.len));
         self.w.write_event(Event::Empty(elem))?;
         Ok(())
     }
@@ -326,19 +326,19 @@ impl<W: Write> DeltaVisitor for VerboseXmlWriter<W> {
 // TODO: move these common functions into an abstract class
 fn write_superblock_b<W: Write>(w: &mut Writer<W>, sb: &ir::Superblock) -> Result<()> {
     let mut elem = BytesStart::new("superblock");
-    elem.push_attribute(mk_attr(b"uuid", sb.uuid.clone()));
-    elem.push_attribute(mk_attr(b"time", sb.time));
-    elem.push_attribute(mk_attr(b"transaction", sb.transaction));
+    elem.push_attribute(mk_attr("uuid", sb.uuid.clone()));
+    elem.push_attribute(mk_attr("time", sb.time));
+    elem.push_attribute(mk_attr("transaction", sb.transaction));
     if let Some(flags) = sb.flags {
         // FIXME: is this really a nr?
-        elem.push_attribute(mk_attr(b"flags", flags));
+        elem.push_attribute(mk_attr("flags", flags));
     }
 
-    elem.push_attribute(mk_attr(b"data_block_size", sb.data_block_size));
-    elem.push_attribute(mk_attr(b"nr_data_blocks", sb.nr_data_blocks));
+    elem.push_attribute(mk_attr("data_block_size", sb.data_block_size));
+    elem.push_attribute(mk_attr("nr_data_blocks", sb.nr_data_blocks));
 
     if let Some(snap) = sb.metadata_snap {
-        elem.push_attribute(mk_attr(b"metadata_snap", snap));
+        elem.push_attribute(mk_attr("metadata_snap", snap));
     }
 
     w.write_event(Event::Start(elem))?;
@@ -353,12 +353,12 @@ fn write_superblock_e<W: Write>(w: &mut Writer<W>) -> Result<()> {
 fn write_diff_b<W: Write>(w: &mut Writer<W>, snap1: Snap, snap2: Snap) -> Result<()> {
     let mut elem = BytesStart::new("diff");
     match snap1 {
-        Snap::DeviceId(dev_id) => elem.push_attribute(mk_attr(b"left", dev_id)),
-        Snap::RootBlock(blocknr) => elem.push_attribute(mk_attr(b"left_root", blocknr)),
+        Snap::DeviceId(dev_id) => elem.push_attribute(mk_attr("left", dev_id)),
+        Snap::RootBlock(blocknr) => elem.push_attribute(mk_attr("left_root", blocknr)),
     }
     match snap2 {
-        Snap::DeviceId(dev_id) => elem.push_attribute(mk_attr(b"right", dev_id)),
-        Snap::RootBlock(blocknr) => elem.push_attribute(mk_attr(b"right_root", blocknr)),
+        Snap::DeviceId(dev_id) => elem.push_attribute(mk_attr("right", dev_id)),
+        Snap::RootBlock(blocknr) => elem.push_attribute(mk_attr("right_root", blocknr)),
     }
     w.write_event(Event::Start(elem))?;
     Ok(())

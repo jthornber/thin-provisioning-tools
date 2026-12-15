@@ -165,12 +165,12 @@ fn emit_end<W: Write>(w: &mut Writer<W>) -> Result<()> {
 fn emit_range<W: Write>(w: &mut Writer<W>, begin: u32, end: u32) -> Result<()> {
     if end > begin + 1 {
         let mut elem = BytesStart::new("range");
-        elem.push_attribute(mk_attr(b"begin", begin));
-        elem.push_attribute(mk_attr(b"end", end));
+        elem.push_attribute(mk_attr("begin", begin));
+        elem.push_attribute(mk_attr("end", end));
         w.write_event(Event::Empty(elem))?;
     } else if end > begin {
         let mut elem = BytesStart::new("block");
-        elem.push_attribute(mk_attr(b"block", begin));
+        elem.push_attribute(mk_attr("block", begin));
         w.write_event(Event::Empty(elem))?;
     }
 

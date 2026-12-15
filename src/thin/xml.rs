@@ -26,20 +26,20 @@ const METADATA_VERSION: u32 = 2;
 impl<W: Write> MetadataVisitor for XmlWriter<W> {
     fn superblock_b(&mut self, sb: &Superblock) -> Result<Visit> {
         let mut elem = BytesStart::new("superblock");
-        elem.push_attribute(mk_attr(b"uuid", sb.uuid.clone()));
-        elem.push_attribute(mk_attr(b"time", sb.time));
-        elem.push_attribute(mk_attr(b"transaction", sb.transaction));
+        elem.push_attribute(mk_attr("uuid", sb.uuid.clone()));
+        elem.push_attribute(mk_attr("time", sb.time));
+        elem.push_attribute(mk_attr("transaction", sb.transaction));
         if let Some(flags) = sb.flags {
             // FIXME: is this really a nr?
-            elem.push_attribute(mk_attr(b"flags", flags));
+            elem.push_attribute(mk_attr("flags", flags));
         }
 
-        elem.push_attribute(mk_attr(b"version", sb.version.unwrap_or(METADATA_VERSION)));
-        elem.push_attribute(mk_attr(b"data_block_size", sb.data_block_size));
-        elem.push_attribute(mk_attr(b"nr_data_blocks", sb.nr_data_blocks));
+        elem.push_attribute(mk_attr("version", sb.version.unwrap_or(METADATA_VERSION)));
+        elem.push_attribute(mk_attr("data_block_size", sb.data_block_size));
+        elem.push_attribute(mk_attr("nr_data_blocks", sb.nr_data_blocks));
 
         if let Some(snap) = sb.metadata_snap {
-            elem.push_attribute(mk_attr(b"metadata_snap", snap));
+            elem.push_attribute(mk_attr("metadata_snap", snap));
         }
 
         self.w.write_event(Event::Start(elem))?;
@@ -54,7 +54,7 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn def_shared_b(&mut self, name: &str) -> Result<Visit> {
         let mut elem = BytesStart::new("def");
-        elem.push_attribute(mk_attr(b"name", name));
+        elem.push_attribute(mk_attr("name", name));
         self.w.write_event(Event::Start(elem))?;
         Ok(Visit::Continue)
     }
@@ -66,11 +66,11 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn device_b(&mut self, d: &Device) -> Result<Visit> {
         let mut elem = BytesStart::new("device");
-        elem.push_attribute(mk_attr(b"dev_id", d.dev_id));
-        elem.push_attribute(mk_attr(b"mapped_blocks", d.mapped_blocks));
-        elem.push_attribute(mk_attr(b"transaction", d.transaction));
-        elem.push_attribute(mk_attr(b"creation_time", d.creation_time));
-        elem.push_attribute(mk_attr(b"snap_time", d.snap_time));
+        elem.push_attribute(mk_attr("dev_id", d.dev_id));
+        elem.push_attribute(mk_attr("mapped_blocks", d.mapped_blocks));
+        elem.push_attribute(mk_attr("transaction", d.transaction));
+        elem.push_attribute(mk_attr("creation_time", d.creation_time));
+        elem.push_attribute(mk_attr("snap_time", d.snap_time));
         self.w.write_event(Event::Start(elem))?;
         Ok(Visit::Continue)
     }
@@ -84,17 +84,17 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
         match m.len {
             1 => {
                 let mut elem = BytesStart::new("single_mapping");
-                elem.push_attribute(mk_attr(b"origin_block", m.thin_begin));
-                elem.push_attribute(mk_attr(b"data_block", m.data_begin));
-                elem.push_attribute(mk_attr(b"time", m.time));
+                elem.push_attribute(mk_attr("origin_block", m.thin_begin));
+                elem.push_attribute(mk_attr("data_block", m.data_begin));
+                elem.push_attribute(mk_attr("time", m.time));
                 self.w.write_event(Event::Empty(elem))?;
             }
             _ => {
                 let mut elem = BytesStart::new("range_mapping");
-                elem.push_attribute(mk_attr(b"origin_begin", m.thin_begin));
-                elem.push_attribute(mk_attr(b"data_begin", m.data_begin));
-                elem.push_attribute(mk_attr(b"length", m.len));
-                elem.push_attribute(mk_attr(b"time", m.time));
+                elem.push_attribute(mk_attr("origin_begin", m.thin_begin));
+                elem.push_attribute(mk_attr("data_begin", m.data_begin));
+                elem.push_attribute(mk_attr("length", m.len));
+                elem.push_attribute(mk_attr("time", m.time));
                 self.w.write_event(Event::Empty(elem))?;
             }
         }
@@ -103,7 +103,7 @@ impl<W: Write> MetadataVisitor for XmlWriter<W> {
 
     fn ref_shared(&mut self, name: &str) -> Result<Visit> {
         let mut elem = BytesStart::new("ref");
-        elem.push_attribute(mk_attr(b"name", name));
+        elem.push_attribute(mk_attr("name", name));
         self.w.write_event(Event::Empty(elem))?;
         Ok(Visit::Continue)
     }
@@ -130,14 +130,14 @@ fn parse_superblock(e: &BytesStart) -> Result<Superblock> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"uuid" => uuid = Some(string_val(&kv)?),
-            b"time" => time = Some(u32_val(&kv)?),
-            b"transaction" => transaction = Some(u64_val(&kv)?),
-            b"flags" => flags = Some(u32_val(&kv)?),
-            b"version" => version = Some(u32_val(&kv)?),
-            b"data_block_size" => data_block_size = Some(u32_val(&kv)?),
-            b"nr_data_blocks" => nr_data_blocks = Some(u64_val(&kv)?),
-            b"metadata_snap" => metadata_snap = Some(u64_val(&kv)?),
+            "uuid" => uuid = Some(string_val(&kv)?),
+            "time" => time = Some(u32_val(&kv)?),
+            "transaction" => transaction = Some(u64_val(&kv)?),
+            "flags" => flags = Some(u32_val(&kv)?),
+            "version" => version = Some(u32_val(&kv)?),
+            "data_block_size" => data_block_size = Some(u32_val(&kv)?),
+            "nr_data_blocks" => nr_data_blocks = Some(u64_val(&kv)?),
+            "metadata_snap" => metadata_snap = Some(u64_val(&kv)?),
             _ => return bad_attr("superblock", kv.key.0),
         }
     }
@@ -162,7 +162,7 @@ fn parse_def(e: &BytesStart, tag: &str) -> Result<String> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"name" => {
+            "name" => {
                 name = Some(string_val(&kv)?);
             }
             _ => return bad_attr(tag, kv.key.0),
@@ -182,11 +182,11 @@ fn parse_device(e: &BytesStart) -> Result<Device> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"dev_id" => dev_id = Some(u32_val(&kv)?),
-            b"mapped_blocks" => mapped_blocks = Some(u64_val(&kv)?),
-            b"transaction" => transaction = Some(u64_val(&kv)?),
-            b"creation_time" => creation_time = Some(u32_val(&kv)?),
-            b"snap_time" => snap_time = Some(u32_val(&kv)?),
+            "dev_id" => dev_id = Some(u32_val(&kv)?),
+            "mapped_blocks" => mapped_blocks = Some(u64_val(&kv)?),
+            "transaction" => transaction = Some(u64_val(&kv)?),
+            "creation_time" => creation_time = Some(u32_val(&kv)?),
+            "snap_time" => snap_time = Some(u32_val(&kv)?),
             _ => return bad_attr("device", kv.key.0),
         }
     }
@@ -210,9 +210,9 @@ fn parse_single_map(e: &BytesStart) -> Result<Map> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"origin_block" => thin_begin = Some(u64_val(&kv)?),
-            b"data_block" => data_begin = Some(u64_val(&kv)?),
-            b"time" => time = Some(u32_val(&kv)?),
+            "origin_block" => thin_begin = Some(u64_val(&kv)?),
+            "data_block" => data_begin = Some(u64_val(&kv)?),
+            "time" => time = Some(u32_val(&kv)?),
             _ => return bad_attr("single_mapping", kv.key.0),
         }
     }
@@ -236,10 +236,10 @@ fn parse_range_map(e: &BytesStart) -> Result<Map> {
     for a in e.attributes() {
         let kv = a.unwrap();
         match kv.key.0 {
-            b"origin_begin" => thin_begin = Some(u64_val(&kv)?),
-            b"data_begin" => data_begin = Some(u64_val(&kv)?),
-            b"time" => time = Some(u32_val(&kv)?),
-            b"length" => length = Some(u64_val(&kv)?),
+            "origin_begin" => thin_begin = Some(u64_val(&kv)?),
+            "data_begin" => data_begin = Some(u64_val(&kv)?),
+            "time" => time = Some(u32_val(&kv)?),
+            "length" => length = Some(u64_val(&kv)?),
             _ => return bad_attr("range_mapping", kv.key.0),
         }
     }
@@ -261,27 +261,27 @@ where
 {
     match reader.read_event_into(buf) {
         Ok(Event::Start(ref e)) => match e.name().0 {
-            b"superblock" => visitor.superblock_b(&parse_superblock(e)?),
-            b"device" => visitor.device_b(&parse_device(e)?),
-            b"def" => visitor.def_shared_b(&parse_def(e, "def")?),
+            "superblock" => visitor.superblock_b(&parse_superblock(e)?),
+            "device" => visitor.device_b(&parse_device(e)?),
+            "def" => visitor.def_shared_b(&parse_def(e, "def")?),
             _ => Err(anyhow!(
                 "unknown start tag at byte {}",
                 reader.buffer_position()
             )),
         },
         Ok(Event::End(ref e)) => match e.name().0 {
-            b"superblock" => visitor.superblock_e(),
-            b"device" => visitor.device_e(),
-            b"def" => visitor.def_shared_e(),
+            "superblock" => visitor.superblock_e(),
+            "device" => visitor.device_e(),
+            "def" => visitor.def_shared_e(),
             _ => Err(anyhow!(
                 "unknown end tag at byte {}",
                 reader.buffer_position()
             )),
         },
         Ok(Event::Empty(ref e)) => match e.name().0 {
-            b"single_mapping" => visitor.map(&parse_single_map(e)?),
-            b"range_mapping" => visitor.map(&parse_range_map(e)?),
-            b"ref" => visitor.ref_shared(&parse_def(e, "ref")?),
+            "single_mapping" => visitor.map(&parse_single_map(e)?),
+            "range_mapping" => visitor.map(&parse_range_map(e)?),
+            "ref" => visitor.ref_shared(&parse_def(e, "ref")?),
             _ => Err(anyhow!(
                 "unknown empty element at byte {}",
                 reader.buffer_position()
